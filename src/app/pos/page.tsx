@@ -67,6 +67,12 @@ export default function PosPage() {
 
   useEffect(() => {
     loadEdgeData();
+    // Auto-refresh catalog/stock when opening POS while online
+    if (navigator.onLine) {
+      runSyncCycle()
+        .then(() => loadEdgeData())
+        .catch(() => {});
+    }
     const h = () => loadEdgeData();
     window.addEventListener("stockpulse:sync-updated", h);
     return () => window.removeEventListener("stockpulse:sync-updated", h);

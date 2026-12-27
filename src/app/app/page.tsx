@@ -18,7 +18,6 @@ import {
   LogOut,
   ChevronDown,
   ChevronUp,
-  CheckCircle2,
   Settings,
   HelpCircle,
 } from "lucide-react";
@@ -318,33 +317,69 @@ export default function HomeDashboardPage() {
             </div>
           </div>
 
-          {/* Dismissible 3-Step Guide */}
+          {/* Visual 4-Step "How Stock Works" Guide */}
           {showGuide && (
-            <div className="rounded-2xl bg-sky-50 border border-sky-200 p-4 sm:p-5 space-y-3">
+            <div className="rounded-3xl bg-white border border-sky-200 p-5 space-y-4 shadow-xs">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-sky-900 flex items-center gap-2">
-                  <HelpCircle className="h-4 w-4" /> Quick Start Guide
+                <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                  <HelpCircle className="h-4 w-4 text-sky-600" /> How StockPulse Works (4 Simple Steps)
                 </h3>
                 <button
                   onClick={() => setShowGuide(false)}
-                  className="text-xs font-semibold text-sky-700 hover:underline min-h-0"
+                  className="text-xs font-semibold text-slate-500 hover:text-slate-800 min-h-0"
                 >
                   Hide
                 </button>
               </div>
-              <div className="grid sm:grid-cols-3 gap-3 text-xs text-sky-900">
-                <div className="flex items-start gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-sky-600 mt-0.5 shrink-0" />
-                  <span><strong>1. Scan or tap</strong> items in <em>Start Selling</em> to build a customer cart.</span>
-                </div>
-                <div className="flex items-start gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-sky-600 mt-0.5 shrink-0" />
-                  <span><strong>2. Works offline:</strong> If Wi-Fi drops, sales save safely and upload later.</span>
-                </div>
-                <div className="flex items-start gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-sky-600 mt-0.5 shrink-0" />
-                  <span><strong>3. Close the day</strong> with <em>End of Day</em> to count cash and log expenses.</span>
-                </div>
+              <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                {[
+                  {
+                    step: "1",
+                    title: "Add Product",
+                    desc: "Create the item name & price in Products.",
+                    href: "/products",
+                    color: "bg-sky-50 border-sky-200 text-sky-900",
+                    badge: "bg-sky-600",
+                  },
+                  {
+                    step: "2",
+                    title: "Add Stock",
+                    desc: "Put starting stock in Shop Floor or Backroom.",
+                    href: "/products",
+                    color: "bg-emerald-50 border-emerald-200 text-emerald-900",
+                    badge: "bg-emerald-600",
+                  },
+                  {
+                    step: "3",
+                    title: "Move Stock",
+                    desc: "Move items from Backroom → Shop Floor.",
+                    href: "/transfer",
+                    color: "bg-violet-50 border-violet-200 text-violet-900",
+                    badge: "bg-violet-600",
+                  },
+                  {
+                    step: "4",
+                    title: "Sell (POS)",
+                    desc: "Floor stock goes down automatically on each sale.",
+                    href: "/pos",
+                    color: "bg-amber-50 border-amber-200 text-amber-900",
+                    badge: "bg-amber-600",
+                  },
+                ].map((s) => (
+                  <Link
+                    key={s.step}
+                    href={s.href}
+                    className={`rounded-2xl border p-3.5 transition hover:shadow-sm ${s.color}`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-black text-white ${s.badge}`}>
+                        {s.step}
+                      </span>
+                      <span className="text-sm font-bold">{s.title}</span>
+                    </div>
+                    <p className="text-xs opacity-85 mt-1.5 leading-snug">{s.desc}</p>
+                  </Link>
+                ))}
               </div>
             </div>
           )}

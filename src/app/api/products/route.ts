@@ -1,8 +1,16 @@
+import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getPool } from "@/lib/db/pool";
 import { getSessionFromRequest, requireRoles } from "@/lib/auth/session";
 import { createProductSchema } from "@/lib/contracts";
 import { buildProductQR } from "@/lib/qr/grammar";
+import { applyBalanceDeltaStrictTx } from "@/lib/ledger/service";
+import { z } from "zod";
+
+const createProductWithStockSchema = createProductSchema.extend({
+  openingQty: z.string().regex(/^\d+(\.\d{1,3})?$/).optional(),
+  openingLocationId: z.string().optional(),
+});
 
 export async function GET(req: NextRequest) {
   const session = await getSessionFromRequest(req);
@@ -15,17 +23,23 @@ export async function GET(req: NextRequest) {
             p.reorder_pt, p.safety_stk, p.avg_daily_use, p.lead_time_days,
             p.track_expiry, p.is_active, p.updated_at,
             COALESCE(
-              json_agg(
-                json_build_object('code', pc.code, 'codeType', pc.code_type, 'packMultiplier', pc.pack_multiplier)
-              ) FILTER (WHERE pc.code IS NOT NULL), '[]'
-            ) AS codes
+              (SELECT json_agg(json_build_object('code', pc.code, 'codeType', pc.code_type, 'packMultiplier', pc.pack_multiplier))
+               FROM product_codes pc WHERE pc.product_id = p.id AND pc.is_active = TRUE),
+              '[]'
+            ) AS codes,
+            COALESCE(
+              (SELECT json_agg(json_build_object('locationId', l.id, 'code', l.code, 'name', l.name, 'type', l.type, 'onHand', sb.on_hand))
+               FROM stock_balances sb
+               JOIN locations l ON l.id = sb.location_id
+               WHERE sb.product_id = p.id AND l.branch_id = $1 AND l.type != 'IN_TRANSIT'),
+              '[]'
+            ) AS balances
      FROM products p
-     LEFT JOIN product_codes pc ON pc.product_id = p.id AND pc.is_active = TRUE
-     GROUP BY p.id
-     ORDER BY p.name ASC`
+     ORDER BY p.name ASC`,
+    [session.branchId]
   );
 
-  // Hide profit margin cost from CASHIER and STOREKEEPER (RBAC matrix Section 2.3)
+  // Hide profit margin cost from CASHIER and STOREKEEPER
   const canSeeCost = session.role === "ADMIN" || session.role === "MANAGER";
   return NextResponse.json({
     products: rows.map((r) => ({
@@ -41,6 +55,7 @@ export async function GET(req: NextRequest) {
       trackExpiry: Boolean(r.track_expiry),
       isActive: Boolean(r.is_active),
       codes: r.codes,
+      balances: r.balances,
     })),
   });
 }
@@ -51,7 +66,7 @@ export async function POST(req: NextRequest) {
   if (!guard.ok) return guard.response;
 
   const body = await req.json().catch(() => null);
-  const parsed = createProductSchema.safeParse(body);
+  const parsed = createProductWithStockSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: "INVALID_PRODUCT", details: parsed.error.flatten() }, { status: 400 });
   }
@@ -75,6 +90,32 @@ export async function POST(req: NextRequest) {
        VALUES ($1, $2, 'QR_UNIT', 1)`,
       [buildProductQR(sku), productId]
     );
+
+    // Optional opening stock so a new product is immediately ready to sell!
+    if (d.openingQty && Number(d.openingQty) > 0) {
+      let locId = d.openingLocationId;
+      if (!locId) {
+        const lRes = await client.query(
+          `SELECT id FROM locations WHERE branch_id = $1 AND type = 'SHOP_FLOOR' ORDER BY id ASC LIMIT 1`,
+          [guard.user.branchId]
+        );
+        if (lRes.rows.length > 0) locId = String(lRes.rows[0].id);
+      }
+      if (locId) {
+        await applyBalanceDeltaStrictTx(client, {
+          productId,
+          locationId: locId,
+          type: "RECEIPT",
+          qtyDelta: d.openingQty,
+          referenceType: "OPENING",
+          referenceId: sku,
+          idempotencyKey: crypto.randomUUID(),
+          actorId: guard.user.userId,
+          note: "Starting stock on product creation",
+        });
+      }
+    }
+
     await client.query("COMMIT");
     return NextResponse.json({ product: res.rows[0] }, { status: 201 });
   } catch (err: unknown) {
