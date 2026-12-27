@@ -4,21 +4,26 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ShoppingCart,
+  Search,
   PackageCheck,
   ArrowLeftRight,
   ClipboardCheck,
   Wallet,
-  Search,
   LayoutDashboard,
   ScrollText,
   AlertTriangle,
   QrCode,
+  Boxes,
   Download,
   LogOut,
-  ShieldCheck,
-  RefreshCw,
+  ChevronDown,
+  ChevronUp,
+  CheckCircle2,
+  Settings,
+  HelpCircle,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { useToast } from "@/components/ToastProvider";
 import { edgeDb } from "@/lib/db/dexie";
 import {
   exportOutboxBackupJson,
@@ -36,19 +41,20 @@ interface SessionUser {
   role: string;
 }
 
-export default function StoreEdgeShellPage() {
+export default function HomeDashboardPage() {
+  const { showToast } = useToast();
   const [user, setUser] = useState<SessionUser | null>(null);
   const [email, setEmail] = useState("owner@stockpulse.local");
   const [password, setPassword] = useState("Admin123!");
-  const [loginError, setLoginError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [showGuide, setShowGuide] = useState(true);
+  const [showAdvanced, setShowAdvanced] = useState(false);
 
   const [pendingCount, setPendingCount] = useState(0);
   const [conflictCount, setConflictCount] = useState(0);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [deviceId, setDeviceId] = useState("dev_br1_tab01");
   const [deviceToken, setDeviceToken] = useState("sp_dev_demo_token_br1_tab01");
-  const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   const refreshLocalState = async () => {
     const [pending, conflicts, meta] = await Promise.all([
@@ -71,15 +77,14 @@ export default function StoreEdgeShellPage() {
       })
       .catch(() => {});
     refreshLocalState();
-    const handler = () => refreshLocalState();
-    window.addEventListener("stockpulse:sync-updated", handler);
-    return () => window.removeEventListener("stockpulse:sync-updated", handler);
+    const h = () => refreshLocalState();
+    window.addEventListener("stockpulse:sync-updated", h);
+    return () => window.removeEventListener("stockpulse:sync-updated", h);
   }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
-    setLoginError(null);
     try {
       const res = await fetch("/api/auth/login", {
         method: "POST",
@@ -88,11 +93,11 @@ export default function StoreEdgeShellPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setLoginError(data.error || "Sign-in failed");
+        showToast("Incorrect email or password. Please try again.", "error");
         return;
       }
       setUser(data.user);
-      // Save default branch meta and pull catalog into IndexedDB
+      // Automatically bind edge device behind the scenes so clients never copy tokens
       await saveSyncMeta({
         deviceId,
         branchId: data.user.branchId,
@@ -100,30 +105,17 @@ export default function StoreEdgeShellPage() {
       });
       const syncRes = await runSyncCycle();
       await refreshLocalState();
-      setStatusMsg(syncRes.ok ? `Signed in & synced ${syncRes.pulled} catalog rows.` : "Signed in.");
+      showToast(
+        syncRes.ok
+          ? `Welcome, ${data.user.name}! Loaded ${syncRes.pulled} product(s).`
+          : `Welcome back, ${data.user.name}!`,
+        "success"
+      );
     } catch {
-      setLoginError("Network error — cannot reach server.");
+      showToast("Cannot reach the server. Check your internet connection.", "error");
     } finally {
       setBusy(false);
     }
-  };
-
-  const handleBindDevice = async (e: React.FormEvent) => {
-    e.preventDefault();
-    await saveSyncMeta({
-      deviceId,
-      branchId: user?.branchId || "1",
-      deviceToken,
-    });
-    const res = await runSyncCycle();
-    await refreshLocalState();
-    setStatusMsg(
-      res.revoked
-        ? "DEVICE_REVOKED: uploads halted. Re-enroll device."
-        : res.ok
-        ? `Device bound & synced (${res.pushed} pushed, ${res.pulled} pulled).`
-        : `Sync status: ${res.error}`
-    );
   };
 
   const handleDownloadBackup = async () => {
@@ -132,203 +124,324 @@ export default function StoreEdgeShellPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `stockpulse-outbox-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `stockpulse-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
+    showToast("Backup file downloaded.", "success");
   };
 
-  // Outbox-guarded logout (FR-AUTH-04, INV-08, TC-08)
   const handleLogout = async () => {
     const pending = await getPendingOutboxCount();
     if (pending > 0) {
-      const ok = window.confirm(
-        `Warning (INV-08): You have ${pending} unsent PENDING outbox event(s).\nClick OK to download a JSON backup first; logout is blocked until synced.`
+      await handleDownloadBackup();
+      showToast(
+        `Cannot sign out yet: ${pending} sale(s) haven't synced. A backup file was downloaded for safety.`,
+        "error"
       );
-      if (ok) await handleDownloadBackup();
-      setStatusMsg(`Logout blocked: ${pending} unsent outbox event(s) must sync first.`);
       return;
     }
     await fetch("/api/auth/logout", { method: "POST" });
     setUser(null);
-    setStatusMsg("Signed out cleanly.");
+    showToast("Signed out safely.", "info");
   };
 
-  const modes = [
-    { href: "/pos", title: "POS Checkout", desc: "Offline QR/wedge cart, split pay & receipts", icon: ShoppingCart, color: "bg-sky-50 text-sky-700 border-sky-200" },
-    { href: "/lookup", title: "SKU Lookup", desc: "Instant offline price, floor & backroom stock", icon: Search, color: "bg-emerald-50 text-emerald-700 border-emerald-200" },
-    { href: "/receive", title: "Receive PO", desc: "PO lookup, partial receipt & WAC updates", icon: PackageCheck, color: "bg-indigo-50 text-indigo-700 border-indigo-200" },
-    { href: "/transfer", title: "Transfers", desc: "Two-step IN_TRANSIT dispatch & confirm", icon: ArrowLeftRight, color: "bg-violet-50 text-violet-700 border-violet-200" },
-    { href: "/count", title: "Blind Count", desc: "Physical cycle counts with hidden system qty", icon: ClipboardCheck, color: "bg-amber-50 text-amber-700 border-amber-200" },
-    { href: "/closeout", title: "Cash Closeout", desc: "Blind EOD drawer count & daily expenses", icon: Wallet, color: "bg-rose-50 text-rose-700 border-rose-200" },
-    { href: "/dashboard", title: "Owner Dashboard", desc: "Branch KPIs, profit, low stock & stale devices", icon: LayoutDashboard, color: "bg-slate-100 text-slate-800 border-slate-300" },
-    { href: "/ledger", title: "Movement Ledger", desc: "Immutable audit trail & CSV export", icon: ScrollText, color: "bg-slate-100 text-slate-800 border-slate-300" },
-    { href: "/conflicts", title: "Conflicts Queue", desc: "Oversells, clock drift & transfer disputes", icon: AlertTriangle, color: "bg-orange-50 text-orange-700 border-orange-200" },
-    { href: "/labels", title: "QR Label Sheets", desc: "Printable A4 grid & thermal sticker rolls", icon: QrCode, color: "bg-cyan-50 text-cyan-700 border-cyan-200" },
-  ];
+  const handleSaveDevice = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await saveSyncMeta({
+      deviceId,
+      branchId: user?.branchId || "1",
+      deviceToken,
+    });
+    const res = await runSyncCycle();
+    await refreshLocalState();
+    showToast(
+      res.revoked
+        ? "This device was removed by an admin. Please contact your manager."
+        : res.ok
+        ? "Device settings saved and synced!"
+        : `Sync paused: ${res.error}`,
+      res.ok ? "success" : "error"
+    );
+  };
 
   return (
     <AppShell
-      title="Store Edge Shell"
-      subtitle={user ? `${user.name} (${user.role})` : "Not signed in — online auth required for owner/admin APIs"}
+      title={user ? `Welcome, ${user.name}` : "Sign in to StockPulse"}
+      subtitle={user ? `${user.role} · Main Street Flagship` : "Simple offline POS & stock control"}
     >
-      <div className="space-y-6">
-        {statusMsg && (
-          <div className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-sm text-sky-900">
-            {statusMsg}
-          </div>
-        )}
-
-        {/* Sync Health Summary Cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="rounded-2xl bg-white p-4 border border-slate-200 shadow-sm">
-            <p className="text-xs font-medium text-slate-500">Outbox Pending</p>
-            <p className={`mt-1 text-2xl font-bold ${pendingCount > 0 ? "text-amber-600" : "text-emerald-600"}`}>
-              {pendingCount}
-            </p>
-          </div>
-          <div className="rounded-2xl bg-white p-4 border border-slate-200 shadow-sm">
-            <p className="text-xs font-medium text-slate-500">Local Conflicts</p>
-            <p className={`mt-1 text-2xl font-bold ${conflictCount > 0 ? "text-rose-600" : "text-slate-900"}`}>
-              {conflictCount}
-            </p>
-          </div>
-          <div className="rounded-2xl bg-white p-4 border border-slate-200 shadow-sm">
-            <p className="text-xs font-medium text-slate-500">Last Synced</p>
-            <p className="mt-1 text-sm font-semibold text-slate-900">
-              {lastSyncedAt ? new Date(lastSyncedAt).toLocaleString() : "Never"}
-            </p>
-          </div>
-          <div className="rounded-2xl bg-white p-4 border border-slate-200 shadow-sm flex flex-col justify-between gap-2">
-            <p className="text-xs font-medium text-slate-500">Active Shift</p>
-            <p className="text-sm font-semibold text-slate-900 truncate">
-              {user ? `${user.name} · ${user.role}` : "Offline / Guest"}
-            </p>
-          </div>
-        </div>
-
-        {/* Auth & Device Binding Panels */}
-        <div className="grid md:grid-cols-2 gap-4">
-          <div className="rounded-2xl bg-white p-5 border border-slate-200 shadow-sm space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-sky-600" />
-                User Session &amp; Guarded Logout
-              </h2>
-              {user && (
-                <button
-                  onClick={handleLogout}
-                  className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100"
-                >
-                  <LogOut className="h-3.5 w-3.5" /> Sign Out
-                </button>
-              )}
+      {!user ? (
+        <div className="max-w-md mx-auto py-4 sm:py-10 space-y-5">
+          <div className="rounded-3xl bg-white border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
+            <div className="text-center space-y-2">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-sky-600 text-white font-black text-lg shadow-sm">
+                SP
+              </div>
+              <h2 className="text-xl font-bold text-slate-900">Sign in to your store</h2>
+              <p className="text-sm text-slate-500">
+                Everything syncs automatically, even when the internet drops.
+              </p>
             </div>
-            {!user ? (
-              <form onSubmit={handleLogin} className="space-y-3">
+
+            <form onSubmit={handleLogin} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Email</label>
                 <input
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Email"
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
                   required
                 />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Password</label>
                 <input
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Password"
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
                   required
-                />
-                {loginError && <p className="text-xs text-rose-600">{loginError}</p>}
-                <button
-                  type="submit"
-                  disabled={busy}
-                  className="w-full rounded-xl bg-sky-600 py-2.5 text-sm font-semibold text-white hover:bg-sky-700 disabled:opacity-50"
-                >
-                  {busy ? "Signing in…" : "Sign In & Pull Catalog"}
-                </button>
-                <p className="text-[11px] text-slate-500">
-                  Demo: owner@stockpulse.local / Admin123! · cashier@stockpulse.local / Staff123!
-                </p>
-              </form>
-            ) : (
-              <div className="space-y-3 text-sm text-slate-600">
-                <p>
-                  Signed in as <strong>{user.name}</strong> ({user.role}) in Branch #{user.branchId}.
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    onClick={handleDownloadBackup}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                  >
-                    <Download className="h-3.5 w-3.5" /> Export Outbox Backup JSON
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-
-          <div className="rounded-2xl bg-white p-5 border border-slate-200 shadow-sm space-y-3">
-            <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <RefreshCw className="h-4 w-4 text-emerald-600" />
-              Edge Device Binding (FR-AUTH-01)
-            </h2>
-            <form onSubmit={handleBindDevice} className="space-y-3">
-              <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">Device ID</label>
-                <input
-                  type="text"
-                  value={deviceId}
-                  onChange={(e) => setDeviceId(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">Device Token</label>
-                <input
-                  type="password"
-                  value={deviceToken}
-                  onChange={(e) => setDeviceToken(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono"
                 />
               </div>
               <button
                 type="submit"
-                className="w-full rounded-xl bg-slate-900 py-2.5 text-sm font-semibold text-white hover:bg-slate-800"
+                disabled={busy}
+                className="w-full rounded-xl bg-sky-600 py-3 text-sm font-bold text-white shadow-sm hover:bg-sky-700 disabled:opacity-60 transition"
               >
-                Bind Device &amp; Sync Now
+                {busy ? "Signing in & loading products…" : "Sign In"}
               </button>
             </form>
-          </div>
-        </div>
 
-        {/* Mode Switcher Grid */}
-        <div>
-          <h2 className="text-sm font-bold text-slate-800 mb-3">Workflows &amp; Modules</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {modes.map((m) => {
-              const Icon = m.icon;
-              return (
-                <Link
-                  key={m.href}
-                  href={m.href}
-                  className={`flex items-start gap-3 rounded-2xl border p-4 transition hover:shadow-md ${m.color}`}
+            <div className="pt-4 border-t border-slate-100 space-y-2">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 text-center">
+                Quick Demo Accounts
+              </p>
+              <div className="grid grid-cols-3 gap-2">
+                {[
+                  { label: "Owner", e: "owner@stockpulse.local", p: "Admin123!" },
+                  { label: "Manager", e: "manager@stockpulse.local", p: "Staff123!" },
+                  { label: "Cashier", e: "cashier@stockpulse.local", p: "Staff123!" },
+                ].map((acc) => (
+                  <button
+                    key={acc.label}
+                    type="button"
+                    onClick={() => {
+                      setEmail(acc.e);
+                      setPassword(acc.p);
+                    }}
+                    className="rounded-xl border border-slate-200 bg-slate-50 py-2 text-xs font-semibold text-slate-700 hover:bg-sky-50 hover:border-sky-300 hover:text-sky-700"
+                  >
+                    {acc.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <p className="text-center text-xs text-slate-500">
+            Already signed in earlier? You can still open{" "}
+            <Link href="/pos" className="font-semibold text-sky-600 hover:underline">
+              Offline Checkout
+            </Link>{" "}
+            right away.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-6">
+          {/* Primary 3 Giant Actions */}
+          <div className="grid sm:grid-cols-3 gap-4">
+            <Link
+              href="/pos"
+              className="group rounded-3xl bg-sky-600 p-6 text-white shadow-sm hover:bg-sky-700 transition flex flex-col justify-between min-h-[140px]"
+            >
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/20">
+                <ShoppingCart className="h-6 w-6" />
+              </div>
+              <div className="mt-4">
+                <h2 className="text-lg font-bold">Start Selling (POS)</h2>
+                <p className="text-xs text-sky-100 mt-0.5">Scan items, take payment &amp; print receipts</p>
+              </div>
+            </Link>
+
+            <Link
+              href="/lookup"
+              className="group rounded-3xl bg-white border border-slate-200 p-6 shadow-sm hover:border-emerald-400 hover:shadow transition flex flex-col justify-between min-h-[140px]"
+            >
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700">
+                <Search className="h-6 w-6" />
+              </div>
+              <div className="mt-4">
+                <h2 className="text-lg font-bold text-slate-900">Find Item &amp; Price</h2>
+                <p className="text-xs text-slate-500 mt-0.5">Check shelf stock &amp; barcode offline</p>
+              </div>
+            </Link>
+
+            <Link
+              href="/receive"
+              className="group rounded-3xl bg-white border border-slate-200 p-6 shadow-sm hover:border-indigo-400 hover:shadow transition flex flex-col justify-between min-h-[140px]"
+            >
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-700">
+                <PackageCheck className="h-6 w-6" />
+              </div>
+              <div className="mt-4">
+                <h2 className="text-lg font-bold text-slate-900">Receive Delivery</h2>
+                <p className="text-xs text-slate-500 mt-0.5">Add supplier orders to your stock</p>
+              </div>
+            </Link>
+          </div>
+
+          {/* Quick Status Strip */}
+          <div className="grid grid-cols-3 gap-3">
+            <div className="rounded-2xl bg-white border border-slate-200 p-4">
+              <p className="text-xs text-slate-500">Waiting to Sync</p>
+              <p className={`text-2xl font-bold mt-0.5 ${pendingCount > 0 ? "text-amber-600" : "text-emerald-600"}`}>
+                {pendingCount}
+              </p>
+            </div>
+            <div className="rounded-2xl bg-white border border-slate-200 p-4">
+              <p className="text-xs text-slate-500">Items Needing Review</p>
+              <p className={`text-2xl font-bold mt-0.5 ${conflictCount > 0 ? "text-rose-600" : "text-slate-900"}`}>
+                {conflictCount}
+              </p>
+            </div>
+            <div className="rounded-2xl bg-white border border-slate-200 p-4">
+              <p className="text-xs text-slate-500">Last Updated</p>
+              <p className="text-sm font-bold text-slate-900 mt-1.5 truncate">
+                {lastSyncedAt ? new Date(lastSyncedAt).toLocaleTimeString() : "Just now"}
+              </p>
+            </div>
+          </div>
+
+          {/* Dismissible 3-Step Guide */}
+          {showGuide && (
+            <div className="rounded-2xl bg-sky-50 border border-sky-200 p-4 sm:p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-bold text-sky-900 flex items-center gap-2">
+                  <HelpCircle className="h-4 w-4" /> Quick Start Guide
+                </h3>
+                <button
+                  onClick={() => setShowGuide(false)}
+                  className="text-xs font-semibold text-sky-700 hover:underline min-h-0"
                 >
-                  <span className="rounded-xl bg-white/80 p-2 shadow-sm">
-                    <Icon className="h-5 w-5" />
-                  </span>
-                  <div>
-                    <h3 className="text-sm font-bold">{m.title}</h3>
-                    <p className="text-xs opacity-80 mt-0.5">{m.desc}</p>
-                  </div>
-                </Link>
-              );
-            })}
+                  Hide
+                </button>
+              </div>
+              <div className="grid sm:grid-cols-3 gap-3 text-xs text-sky-900">
+                <div className="flex items-start gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-sky-600 mt-0.5 shrink-0" />
+                  <span><strong>1. Scan or tap</strong> items in <em>Start Selling</em> to build a customer cart.</span>
+                </div>
+                <div className="flex items-start gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-sky-600 mt-0.5 shrink-0" />
+                  <span><strong>2. Works offline:</strong> If Wi-Fi drops, sales save safely and upload later.</span>
+                </div>
+                <div className="flex items-start gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-sky-600 mt-0.5 shrink-0" />
+                  <span><strong>3. Close the day</strong> with <em>End of Day</em> to count cash and log expenses.</span>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Everyday Tools Grid */}
+          <div>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">
+              Store Operations &amp; Reports
+            </h3>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+              {[
+                { href: "/products", title: "Products", desc: "Add items & edit prices", icon: Boxes },
+                { href: "/transfer", title: "Move Stock", desc: "Backroom to shop floor", icon: ArrowLeftRight },
+                { href: "/count", title: "Stock Count", desc: "Check shelf quantities", icon: ClipboardCheck },
+                { href: "/closeout", title: "End of Day", desc: "Cash drawer & expenses", icon: Wallet },
+                { href: "/dashboard", title: "Reports", desc: "Sales, profit & alerts", icon: LayoutDashboard },
+                { href: "/ledger", title: "History", desc: "Every stock change", icon: ScrollText },
+                { href: "/conflicts", title: "Issues", desc: "Review alerts", icon: AlertTriangle },
+                { href: "/labels", title: "Print Labels", desc: "QR & barcode stickers", icon: QrCode },
+              ].map((item) => {
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className="rounded-2xl bg-white border border-slate-200 p-4 hover:border-sky-300 hover:shadow-sm transition flex flex-col gap-2"
+                  >
+                    <Icon className="h-5 w-5 text-slate-700" />
+                    <div>
+                      <h4 className="text-sm font-bold text-slate-900">{item.title}</h4>
+                      <p className="text-xs text-slate-500">{item.desc}</p>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Account & Advanced Device Settings (tucked away cleanly) */}
+          <div className="rounded-2xl bg-white border border-slate-200 overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+              <button
+                onClick={() => setShowAdvanced((v) => !v)}
+                className="inline-flex items-center gap-2 text-xs font-semibold text-slate-600 hover:text-slate-900"
+              >
+                <Settings className="h-4 w-4" />
+                Device &amp; Backup Settings
+                {showAdvanced ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={handleDownloadBackup}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  <Download className="h-3.5 w-3.5" /> Backup Data
+                </button>
+                <button
+                  onClick={handleLogout}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                >
+                  <LogOut className="h-3.5 w-3.5" /> Sign Out
+                </button>
+              </div>
+            </div>
+
+            {showAdvanced && (
+              <form
+                onSubmit={handleSaveDevice}
+                className="border-t border-slate-100 bg-slate-50 p-4 grid sm:grid-cols-3 gap-3 items-end"
+              >
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    Terminal Name / ID
+                  </label>
+                  <input
+                    type="text"
+                    value={deviceId}
+                    onChange={(e) => setDeviceId(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    Sync Access Key
+                  </label>
+                  <input
+                    type="password"
+                    value={deviceToken}
+                    onChange={(e) => setDeviceToken(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800"
+                >
+                  Save &amp; Sync Now
+                </button>
+              </form>
+            )}
           </div>
         </div>
-      </div>
+      )}
     </AppShell>
   );
 }
