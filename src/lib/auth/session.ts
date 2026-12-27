@@ -3,11 +3,13 @@ import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { getPool } from "@/lib/db/pool";
+import { getSessionSecret, timingSafeEqualStrings } from "@/lib/env";
 
 export type UserRole = "ADMIN" | "MANAGER" | "STOREKEEPER" | "CASHIER";
 
 export interface SessionUser {
   userId: string;
+  tenantId: string;
   branchId: string;
   email: string;
   name: string;
@@ -16,10 +18,6 @@ export interface SessionUser {
 }
 
 export const SESSION_COOKIE_NAME = "sp_session";
-
-function getSecret(): string {
-  return process.env.SESSION_SECRET || "stockpulse-dev-session-secret-change-in-production-32chars";
-}
 
 export function hashToken(rawToken: string): string {
   return crypto.createHash("sha256").update(rawToken).digest("hex");
@@ -44,7 +42,7 @@ export function signSession(user: Omit<SessionUser, "exp">, ttlSeconds = 60 * 60
   };
   const encoded = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
   const sig = crypto
-    .createHmac("sha256", getSecret())
+    .createHmac("sha256", getSessionSecret())
     .update(encoded)
     .digest("base64url");
   return `${encoded}.${sig}`;
@@ -56,15 +54,15 @@ export function verifySessionToken(token: string | undefined): SessionUser | nul
   if (parts.length !== 2) return null;
   const [encoded, sig] = parts as [string, string];
   const expectedSig = crypto
-    .createHmac("sha256", getSecret())
+    .createHmac("sha256", getSessionSecret())
     .update(encoded)
     .digest("base64url");
   try {
-    const a = Buffer.from(sig);
-    const b = Buffer.from(expectedSig);
-    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+    if (!timingSafeEqualStrings(sig, expectedSig)) return null;
     const payload = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8")) as SessionUser;
     if (!payload.exp || payload.exp < Math.floor(Date.now() / 1000)) return null;
+    // Normalize tenantId for backwards compatibility with any pre-migration session
+    if (!payload.tenantId) payload.tenantId = "1";
     return payload;
   } catch {
     return null;
@@ -111,6 +109,7 @@ export function requireRoles(
 
 export interface VerifiedDevice {
   deviceId: string;
+  tenantId: string;
   branchId: string;
   label: string;
   revokedAt: string | null;
@@ -134,7 +133,7 @@ export async function verifyDeviceToken(
 
   const hash = hashToken(rawToken);
   const { rows } = await getPool().query(
-    `SELECT device_id, branch_id, label, revoked_at
+    `SELECT device_id, tenant_id, branch_id, label, revoked_at
      FROM devices
      WHERE token_hash = $1`,
     [hash]
@@ -153,6 +152,7 @@ export async function verifyDeviceToken(
     ok: true,
     device: {
       deviceId: String(row.device_id),
+      tenantId: String(row.tenant_id ?? "1"),
       branchId: String(row.branch_id),
       label: String(row.label),
       revokedAt: row.revoked_at ? String(row.revoked_at) : null,

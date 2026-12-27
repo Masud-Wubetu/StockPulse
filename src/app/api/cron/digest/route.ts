@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getPool } from "@/lib/db/pool";
 import { getSessionFromRequest } from "@/lib/auth/session";
+import { getCronSecret, timingSafeEqualStrings } from "@/lib/env";
 import { getNotificationAdapter } from "@/lib/notifications/adapter";
 
 export async function POST(req: NextRequest) {
-  const cronSecret = process.env.CRON_SECRET;
-  const authHeader = req.headers.get("authorization");
-  const hasCronSecret =
-    cronSecret && authHeader === `Bearer ${cronSecret}`;
+  const cronSecret = getCronSecret();
+  const authHeader = req.headers.get("authorization") || "";
+  const expected = `Bearer ${cronSecret}`;
+  const hasCronSecret = timingSafeEqualStrings(authHeader, expected);
 
   if (!hasCronSecret) {
     const session = await getSessionFromRequest(req);
@@ -95,3 +96,4 @@ export async function POST(req: NextRequest) {
     digests,
   });
 }
+
