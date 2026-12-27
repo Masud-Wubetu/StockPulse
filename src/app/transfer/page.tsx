@@ -108,7 +108,7 @@ export default function TransferPage() {
   };
 
   return (
-    <AppShell title="Two-Step Transfers" subtitle="Dispatch TRANSFER_OUT → IN_TRANSIT → Confirm TRANSFER_IN">
+    <AppShell title="Move Stock" subtitle="Send items from backroom to shop floor and confirm arrival">
       <div className="space-y-6">
         {msg && <div className="rounded-xl bg-violet-50 border border-violet-200 px-4 py-2 text-sm text-violet-900">{msg}</div>}
 
@@ -186,3 +186,4 @@ export default function TransferPage() {
     </AppShell>
   );
 }
+

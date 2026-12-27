@@ -89,7 +89,7 @@ export default function BlindCountPage() {
   };
 
   return (
-    <AppShell title="Blind Cycle Counts" subtitle="INV-07: system_qty withheld from staff prior to submission">
+    <AppShell title="Stock Count" subtitle="Enter what you count on the shelf — system totals stay hidden until submitted">
       <div className="space-y-4">
         {msg && <div className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-2 text-sm text-amber-900">{msg}</div>}
 
@@ -154,3 +154,4 @@ export default function BlindCountPage() {
     </AppShell>
   );
 }
+

@@ -106,7 +106,7 @@ export default function ReceivePage() {
   };
 
   return (
-    <AppShell title="Purchasing & Receiving" subtitle="PO lookup, partial receipts, batch lots & automatic WAC updates">
+    <AppShell title="Receive Delivery" subtitle="Check incoming supplier orders and add stock to shelves">
       <div className="space-y-4">
         <ScannerBar onScan={handleScan} placeholder="Scan INV:PO:... barcode or SKU" />
         {msg && <div className="rounded-xl bg-sky-50 border border-sky-200 px-4 py-2 text-sm text-sky-900">{msg}</div>}
@@ -217,3 +217,4 @@ export default function ReceivePage() {
     </AppShell>
   );
 }
+

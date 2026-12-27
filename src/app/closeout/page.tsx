@@ -53,10 +53,10 @@ export default function CloseoutPage() {
   };
 
   return (
-    <AppShell title="Blind Cash Closeout & Expenses" subtitle="INV-07: expected_cash hidden from cashiers before submission">
+    <AppShell title="End of Day" subtitle="Count the cash drawer and record daily store expenses">
       <div className="grid md:grid-cols-2 gap-6">
         <form onSubmit={submitCloseout} className="rounded-2xl bg-white border border-slate-200 p-5 space-y-4 shadow-sm">
-          <h2 className="text-base font-bold text-slate-900">End-of-Day Blind Drawer Count</h2>
+          <h2 className="text-base font-bold text-slate-900">Count Cash Drawer</h2>
           <div>
             <label className="block text-xs font-medium text-slate-600 mb-1">Opening Float</label>
             <input type="text" value={openingFloat} onChange={(e) => setOpeningFloat(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" required />
@@ -76,7 +76,7 @@ export default function CloseoutPage() {
         </form>
 
         <form onSubmit={submitExpense} className="rounded-2xl bg-white border border-slate-200 p-5 space-y-4 shadow-sm">
-          <h2 className="text-base font-bold text-slate-900">Daily Operating Expense (FR-FIN-03)</h2>
+          <h2 className="text-base font-bold text-slate-900">Record Store Expense</h2>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-medium text-slate-600 mb-1">Category</label>
@@ -114,3 +114,4 @@ export default function CloseoutPage() {
     </AppShell>
   );
 }
+

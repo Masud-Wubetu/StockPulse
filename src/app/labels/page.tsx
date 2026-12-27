@@ -50,7 +50,7 @@ export default function LabelsPage() {
   }, [ecc]);
 
   return (
-    <AppShell title="Printable QR Label Sheets" subtitle="FR-QR-03: ECC M/Q, 4-module quiet zone, A4 & thermal roll templates">
+    <AppShell title="Print Labels" subtitle="Generate ready-to-print QR stickers for shelves, items & cartons">
       <div className="space-y-4">
         <div className="no-print flex flex-wrap items-center gap-3 rounded-2xl bg-white border border-slate-200 p-4">
           <select
@@ -102,3 +102,4 @@ export default function LabelsPage() {
     </AppShell>
   );
 }
+

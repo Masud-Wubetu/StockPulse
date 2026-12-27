@@ -44,7 +44,7 @@ export default function LedgerPage() {
   }, [typeFilter]);
 
   return (
-    <AppShell title="Immutable Movement Ledger" subtitle="INV-01 append-only stock audit trail with streaming CSV export">
+    <AppShell title="Stock History" subtitle="Every sale, delivery, transfer, and adjustment — safely recorded">
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-2">
           <input
@@ -125,3 +125,4 @@ export default function LedgerPage() {
     </AppShell>
   );
 }
+

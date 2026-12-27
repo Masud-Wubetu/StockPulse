@@ -50,7 +50,7 @@ export default function ConflictsPage() {
   };
 
   return (
-    <AppShell title="Conflicts & Exceptions Queue" subtitle="Offline oversells, clock-drift flags & transfer discrepancies">
+    <AppShell title="Issues to Review" subtitle="Offline stock differences, transfer mismatches & clock warnings">
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <label className="inline-flex items-center gap-2 text-xs text-slate-600">
@@ -114,3 +114,4 @@ export default function ConflictsPage() {
     </AppShell>
   );
 }
+

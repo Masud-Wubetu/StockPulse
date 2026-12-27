@@ -50,7 +50,7 @@ export default function DashboardPage() {
   };
 
   return (
-    <AppShell title="Remote Owner Dashboard" subtitle="Branch KPIs, gross profit (cost_snapshot), alerts & stale device monitor">
+    <AppShell title="Reports & Overview" subtitle="Sales, estimated profit, low-stock alerts & connected devices">
       <div className="space-y-6">
         {error && (
           <div className="rounded-xl bg-amber-50 border border-amber-200 p-4 text-sm text-amber-900">
@@ -169,3 +169,4 @@ function KpiCard({
     </div>
   );
 }
+
