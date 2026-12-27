@@ -114,14 +114,16 @@ export function SyncTriggerButton({ onSynced }: { onSynced?: () => void }) {
     <button
       onClick={handleClick}
       disabled={busy}
-      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-100 hover:bg-slate-700 disabled:opacity-50"
+      className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+      title={pending > 0 ? `${pending} unsent item(s) waiting to sync` : "All caught up"}
     >
       <span
         className={`h-2 w-2 rounded-full ${
-          pending > 0 ? "bg-amber-400 animate-pulse" : "bg-emerald-400"
+          pending > 0 ? "bg-amber-500 animate-pulse" : "bg-emerald-500"
         }`}
       />
-      {busy ? "Syncing…" : pending > 0 ? `Sync (${pending})` : "Synced"}
+      {busy ? "Syncing…" : pending > 0 ? `Sync (${pending})` : "Up to date"}
     </button>
   );
 }
+

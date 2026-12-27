@@ -1,11 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { PwaProvider } from "@/components/PwaProvider";
+import { ToastProvider } from "@/components/ToastProvider";
 
 export const metadata: Metadata = {
-  title: "StockPulse PWA — Offline-First Inventory & POS",
+  title: "StockPulse — Simple Offline POS & Inventory",
   description:
-    "Offline-First Inventory Management, QR-Driven Stock Control, Point of Sale & Remote Branch Visibility",
+    "Easy-to-use offline-first Point of Sale, barcode/QR inventory control, and branch dashboard.",
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
@@ -28,7 +29,9 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className="min-h-screen bg-slate-50 text-slate-900 antialiased">
-        <PwaProvider>{children}</PwaProvider>
+        <PwaProvider>
+          <ToastProvider>{children}</ToastProvider>
+        </PwaProvider>
       </body>
     </html>
   );
