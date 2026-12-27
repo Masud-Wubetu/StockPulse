@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getPool } from "@/lib/db/pool";
 import { verifySecret } from "@/lib/auth/session";
+import { checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 
 const shiftLoginSchema = z.object({
   email: z.string().email(),
@@ -15,8 +16,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "INVALID_REQUEST" }, { status: 400 });
   }
 
+  const ip = getClientIp(req);
+  const rl = await checkRateLimit(`shift:${ip}:${parsed.data.email.toLowerCase()}`, 10, 15 * 60);
+  if (!rl.allowed) return rateLimitResponse(rl);
+
   const { rows } = await getPool().query(
-    `SELECT id, branch_id, email, name, role, password_hash, is_active
+    `SELECT id, tenant_id, branch_id, email, name, role, password_hash, is_active
      FROM users WHERE LOWER(email) = LOWER($1)`,
     [parsed.data.email]
   );
@@ -39,6 +44,7 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({
     user: {
       userId: String(u.id),
+      tenantId: String(u.tenant_id ?? "1"),
       branchId: String(u.branch_id),
       name: String(u.name),
       role: u.role,

@@ -3,6 +3,7 @@ import { getPool } from "@/lib/db/pool";
 import { verifyDeviceToken } from "@/lib/auth/session";
 import { syncPushRequestSchema } from "@/lib/contracts";
 import { processSyncEvent } from "@/lib/sync/processor";
+import { checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 import { logEvent } from "@/lib/logger";
 
 export async function POST(req: NextRequest) {
@@ -10,6 +11,10 @@ export async function POST(req: NextRequest) {
   if (!deviceCheck.ok) {
     return NextResponse.json({ error: deviceCheck.error }, { status: deviceCheck.status });
   }
+
+  const ip = getClientIp(req);
+  const rl = await checkRateLimit(`sync:${deviceCheck.device.deviceId}:${ip}`, 60, 60);
+  if (!rl.allowed) return rateLimitResponse(rl);
 
   const body = await req.json().catch(() => null);
   const parsed = syncPushRequestSchema.safeParse(body);
@@ -54,3 +59,4 @@ export async function POST(req: NextRequest) {
     results,
   });
 }
+
