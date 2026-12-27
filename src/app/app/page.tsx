@@ -41,11 +41,15 @@ interface SessionUser {
   role: string;
 }
 
+const isDemoMode =
+  process.env.NODE_ENV !== "production" ||
+  process.env.NEXT_PUBLIC_ENABLE_DEMO_LOGIN === "true";
+
 export default function HomeDashboardPage() {
   const { showToast } = useToast();
   const [user, setUser] = useState<SessionUser | null>(null);
-  const [email, setEmail] = useState("owner@stockpulse.local");
-  const [password, setPassword] = useState("Admin123!");
+  const [email, setEmail] = useState(isDemoMode ? "owner@stockpulse.local" : "");
+  const [password, setPassword] = useState(isDemoMode ? "Admin123!" : "");
   const [busy, setBusy] = useState(false);
   const [showGuide, setShowGuide] = useState(true);
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -53,8 +57,8 @@ export default function HomeDashboardPage() {
   const [pendingCount, setPendingCount] = useState(0);
   const [conflictCount, setConflictCount] = useState(0);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
-  const [deviceId, setDeviceId] = useState("dev_br1_tab01");
-  const [deviceToken, setDeviceToken] = useState("sp_dev_demo_token_br1_tab01");
+  const [deviceId, setDeviceId] = useState(isDemoMode ? "dev_br1_tab01" : "");
+  const [deviceToken, setDeviceToken] = useState(isDemoMode ? "sp_dev_demo_token_br1_tab01" : "");
 
   const refreshLocalState = async () => {
     const [pending, conflicts, meta] = await Promise.all([
@@ -212,30 +216,32 @@ export default function HomeDashboardPage() {
               </button>
             </form>
 
-            <div className="pt-4 border-t border-slate-100 space-y-2">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 text-center">
-                Quick Demo Accounts
-              </p>
-              <div className="grid grid-cols-3 gap-2">
-                {[
-                  { label: "Owner", e: "owner@stockpulse.local", p: "Admin123!" },
-                  { label: "Manager", e: "manager@stockpulse.local", p: "Staff123!" },
-                  { label: "Cashier", e: "cashier@stockpulse.local", p: "Staff123!" },
-                ].map((acc) => (
-                  <button
-                    key={acc.label}
-                    type="button"
-                    onClick={() => {
-                      setEmail(acc.e);
-                      setPassword(acc.p);
-                    }}
-                    className="rounded-xl border border-slate-200 bg-slate-50 py-2 text-xs font-semibold text-slate-700 hover:bg-sky-50 hover:border-sky-300 hover:text-sky-700"
-                  >
-                    {acc.label}
-                  </button>
-                ))}
+            {isDemoMode && (
+              <div className="pt-4 border-t border-slate-100 space-y-2">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 text-center">
+                  Quick Demo Accounts (dev only)
+                </p>
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    { label: "Owner", e: "owner@stockpulse.local", p: "Admin123!" },
+                    { label: "Manager", e: "manager@stockpulse.local", p: "Staff123!" },
+                    { label: "Cashier", e: "cashier@stockpulse.local", p: "Staff123!" },
+                  ].map((acc) => (
+                    <button
+                      key={acc.label}
+                      type="button"
+                      onClick={() => {
+                        setEmail(acc.e);
+                        setPassword(acc.p);
+                      }}
+                      className="rounded-xl border border-slate-200 bg-slate-50 py-2 text-xs font-semibold text-slate-700 hover:bg-sky-50 hover:border-sky-300 hover:text-sky-700"
+                    >
+                      {acc.label}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
           </div>
 
           <p className="text-center text-xs text-slate-500">

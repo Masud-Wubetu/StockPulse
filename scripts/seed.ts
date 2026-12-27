@@ -7,6 +7,11 @@ function hashToken(raw: string): string {
 }
 
 async function seed() {
+  if (process.env.NODE_ENV === "production" && process.env.ALLOW_PROD_SEED !== "true") {
+    throw new Error(
+      "Refusing to run demo seed script in production! Set ALLOW_PROD_SEED=true to override."
+    );
+  }
   const connectionString =
     process.env.DATABASE_URL || "postgresql://postgres:postgres@localhost:5432/stockpulse";
   const pool = new Pool({ connectionString });
@@ -241,3 +246,4 @@ seed().catch((err) => {
   console.error("Seed failed:", err);
   process.exit(1);
 });
+
