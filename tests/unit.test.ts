@@ -52,6 +52,7 @@ describe("TC-10: Signed Session & RBAC Guard", () => {
   it("signs and verifies valid session token and blocks unauthorized roles", () => {
     const token = signSession({
       userId: "4",
+      tenantId: "1",
       branchId: "1",
       email: "cashier@stockpulse.local",
       name: "Yonas",
@@ -70,3 +71,4 @@ describe("TC-10: Signed Session & RBAC Guard", () => {
     expect(tampered).toBeNull();
   });
 });
+
