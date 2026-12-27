@@ -20,6 +20,7 @@ import {
   ChevronUp,
   Settings,
   HelpCircle,
+  Users,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { useToast } from "@/components/ToastProvider";
@@ -392,6 +393,7 @@ export default function HomeDashboardPage() {
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
               {[
                 { href: "/products", title: "Products", desc: "Add items & edit prices", icon: Boxes },
+                { href: "/staff", title: "My Team", desc: "Add cashiers & staff", icon: Users },
                 { href: "/transfer", title: "Move Stock", desc: "Backroom to shop floor", icon: ArrowLeftRight },
                 { href: "/count", title: "Stock Count", desc: "Check shelf quantities", icon: ClipboardCheck },
                 { href: "/closeout", title: "End of Day", desc: "Cash drawer & expenses", icon: Wallet },

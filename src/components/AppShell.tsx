@@ -20,6 +20,7 @@ import {
   Boxes,
   Menu,
   X,
+  Users,
 } from "lucide-react";
 import { SyncTriggerButton } from "./PwaProvider";
 import { InstallAppButton } from "./InstallAppButton";
@@ -33,6 +34,7 @@ const PRIMARY_LINKS = [
 ];
 
 const MORE_LINKS = [
+  { href: "/staff", label: "My Team", desc: "Hire & control employee access", icon: Users },
   { href: "/transfer", label: "Move Stock", desc: "Backroom to shop floor", icon: ArrowLeftRight },
   { href: "/count", label: "Stock Count", desc: "Count items on shelves", icon: ClipboardCheck },
   { href: "/closeout", label: "End of Day", desc: "Cash drawer & expenses", icon: Wallet },
