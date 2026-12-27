@@ -3,6 +3,7 @@ const CACHE_NAME = "stockpulse-v1";
 const SHELL_ROUTES = [
   "/app",
   "/pos",
+  "/products",
   "/receive",
   "/transfer",
   "/count",
@@ -91,3 +92,4 @@ self.addEventListener("push", (event) => {
     })
   );
 });
+
