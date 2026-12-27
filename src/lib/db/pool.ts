@@ -38,9 +38,25 @@ export async function withTransaction<T>(
   }
 }
 
+/**
+ * Execute a transaction scoped to a single tenant via PostgreSQL RLS
+ * (`app.current_tenant_id`). Required when connecting with a non-superuser app role.
+ */
+export async function withTenantTransaction<T>(
+  tenantId: string | number,
+  fn: (client: PoolClient) => Promise<T>
+): Promise<T> {
+  const parsed = BigInt(tenantId); // validate numeric ID before interpolating into SET LOCAL
+  return withTransaction(async (client) => {
+    await client.query(`SET LOCAL app.current_tenant_id = '${parsed.toString()}'`);
+    return fn(client);
+  });
+}
+
 export async function closePool(): Promise<void> {
   if (globalForPg.stockpulsePool) {
     await globalForPg.stockpulsePool.end();
     globalForPg.stockpulsePool = undefined;
   }
 }
+
