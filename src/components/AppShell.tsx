@@ -22,6 +22,7 @@ import {
   X,
 } from "lucide-react";
 import { SyncTriggerButton } from "./PwaProvider";
+import { InstallAppButton } from "./InstallAppButton";
 
 const PRIMARY_LINKS = [
   { href: "/app", label: "Home", icon: Home },
@@ -106,6 +107,7 @@ export function AppShell({
               {online ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
               <span className="hidden sm:inline">{online ? "Online" : "Offline"}</span>
             </span>
+            <InstallAppButton />
             <SyncTriggerButton />
             <button
               onClick={() => setMoreOpen(true)}
